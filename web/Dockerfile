@@ -32,7 +32,9 @@ COPY --from=build /usr/src/app /usr/src/app
 COPY rootfs/etc/nginx/sites-enabled/default.conf /etc/nginx/conf.d/default.conf
 COPY rootfs/etc/supervisord.conf /etc/supervisord.conf
 
-RUN mkdir -p /run/nginx
+RUN mkdir -p /run/nginx \
+    && mkdir -p /var/cache/nginx/client_temp /var/cache/nginx/proxy_temp /var/cache/nginx/fastcgi_temp /var/cache/nginx/uwsgi_temp /var/cache/nginx/scgi_temp \
+    && chown -R nginx:nginx /var/cache/nginx
 
 EXPOSE 80 443
 
