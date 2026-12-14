@@ -1,50 +1,40 @@
-FROM node:12.14-alpine
+FROM node:12.14-alpine AS build
 
 RUN mkdir -p /usr/src/app
-
 WORKDIR /usr/src/app
 
-ENV DOCKERIZE_VERSION v0.6.0
+COPY *.json /usr/src/app/
+RUN npm install
+
+COPY . /usr/src/app
+ARG BUILD_TYPE
+COPY .env /usr/src/app/.env
+RUN npm run build
+
+FROM node:20-alpine3.21
+
+ENV HOST=0.0.0.0
+ENV DOCKERIZE_VERSION=v0.6.0
 
 RUN apk update \
-  && apk add --no-cache --virtual .run-deps \
-  curl nginx supervisor nodejs npm \
+  && apk add --no-cache supervisor curl ca-certificates \
+  && wget -O /etc/apk/keys/nginx_signing.rsa.pub https://nginx.org/keys/nginx_signing.rsa.pub \
+  && echo "https://nginx.org/packages/mainline/alpine/v3.21/main" >> /etc/apk/repositories \
+  && apk add --no-cache nginx \
   && wget https://github.com/jwilder/dockerize/releases/download/$DOCKERIZE_VERSION/dockerize-alpine-linux-amd64-$DOCKERIZE_VERSION.tar.gz \
   && tar -C /usr/local/bin -xzvf dockerize-alpine-linux-amd64-$DOCKERIZE_VERSION.tar.gz \
   && rm dockerize-alpine-linux-amd64-$DOCKERIZE_VERSION.tar.gz
 
-RUN chown -R nginx:nginx /var/www \
-  # && mkdir -p /etc/nginx \
-  && mkdir -p /etc/nginx/sites-available \
-  && mkdir -p /etc/nginx/sites-enabled \
-  && mkdir -p /var/log/supervisor
-  # && rm -Rf /var/www/*
+RUN mkdir -p /usr/src/app /var/www /var/log/supervisor /etc/nginx/sites-available /etc/nginx/sites-enabled \
+  && chown -R nginx:nginx /var/www
 
-# Install app dependencies
-COPY *.json /usr/src/app/
+COPY --from=build /usr/src/app /usr/src/app
+COPY rootfs/etc/nginx/sites-enabled/default.conf /etc/nginx/conf.d/default.conf
+COPY rootfs/etc/supervisord.conf /etc/supervisord.conf
 
-RUN npm install
-
-# # Bundle app source
-COPY . /usr/src/app
-
-ARG BUILD_TYPE
-COPY .env /usr/src/app/.env
-
-RUN npm run build
-
-RUN mkdir -p /run/nginx \
-    && rm -r /etc/nginx/conf.d/default.conf \
-    && cp -r rootfs/etc/nginx/sites-enabled/default.conf /etc/nginx/conf.d/default.conf \
-    && cp -r rootfs/etc/supervisord.conf /etc/supervisord.conf
-    # && cp -r dist/* /var/www/localhost/htdocs/
+RUN mkdir -p /run/nginx
 
 EXPOSE 80 443
 
-ENTRYPOINT ["dockerize", \
-    # "-template", "/usr/src/app/.env.example:/usr/src/app/.env", \
-    "-stdout", "/var/log/nginx/error.log", \
-    "-stdout", "/dev/stderr", \
-    "-poll"]
-
+ENTRYPOINT ["dockerize", "-stdout", "/var/log/nginx/error.log", "-stdout", "/dev/stderr", "-poll"]
 CMD ["/usr/bin/supervisord", "-n", "-c", "/etc/supervisord.conf"]
