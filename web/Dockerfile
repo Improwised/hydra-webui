@@ -32,9 +32,16 @@ COPY --from=build /usr/src/app /usr/src/app
 COPY rootfs/etc/nginx/sites-enabled/default.conf /etc/nginx/conf.d/default.conf
 COPY rootfs/etc/supervisord.conf /etc/supervisord.conf
 
+RUN sed -i '/^user=root/d' /etc/supervisord.conf \
+    && sed -i 's#^pid .*#pid /run/nginx/nginx.pid;#' /etc/nginx/nginx.conf
+
 RUN mkdir -p /run/nginx \
     && mkdir -p /var/cache/nginx/client_temp /var/cache/nginx/proxy_temp /var/cache/nginx/fastcgi_temp /var/cache/nginx/uwsgi_temp /var/cache/nginx/scgi_temp \
-    && chown -R nginx:nginx /var/cache/nginx
+    && chown -R nginx:nginx /var/cache/nginx /run/nginx /var/log/nginx \
+    && touch /var/log/nginx/error.log \
+    && chown nginx:nginx /var/log/nginx/error.log
+
+USER nginx
 
 EXPOSE 80 443
 
