@@ -127,7 +127,7 @@ $ docker-compose -f quickstart.yml exec hydra \
 ```
 
 # Gitea Setup
-* To use hydra client in gitea install gitea from binary to your local system from here https://docs.gitea.io/en-us/install-from-binary/
+* To use hydra client in gitea install gitea from binary to your local system from here https://docs.gitea.com/installation/install-from-binary
 
 * In the configuration page of the gitea when you sign-in for the first time use SQLite as DB, `127.0.0.1` instead of localhost.
 
